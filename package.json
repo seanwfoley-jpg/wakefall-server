@@ -1,0 +1,1 @@
+{"description":"Wakefall world chat: Cloudflare Worker + Durable Object WebSocket room","devDependencies":{"wrangler":"^4.0.0"},"name":"wakefall-server","private":true,"scripts":{"deploy":"npx wrangler deploy","dev":"npx wrangler dev","test":"node --test"},"type":"module","version":"0.1.0"}
