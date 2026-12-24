@@ -67,3 +67,5 @@ text, ts}`, `presence {count}`, `system {text}`, `error {code, text}`,
 
 Guilds (roster/channel per guild in the same DO pattern), report/block,
 verified identity via Play Games, message persistence beyond 50.
+
+Cloudflare Workers Builds is connected to this repository (main, npx wrangler deploy).
