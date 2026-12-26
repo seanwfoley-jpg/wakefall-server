@@ -302,6 +302,20 @@ export class ChatRoom {
         try { ws.close(4001, "kicked"); } catch { /* gone */ }
         return;
       }
+      // Replace any older socket for this device (reconnect / zombie
+      // left hibernating across a deploy) so presence stays honest
+      // and broadcasts don't vanish into a dead socket.
+      for (const other of this.state.getWebSockets()) {
+        if (other === ws) continue;
+        try {
+          const oa = other.deserializeAttachment();
+          if (oa?.greeted && oa.deviceId === hello.deviceId) {
+            oa.replaced = true;
+            other.serializeAttachment(oa);
+            other.close(4000, "replaced");
+          }
+        } catch { /* already gone */ }
+      }
       att.greeted = true;
       att.deviceId = hello.deviceId;
       att.name = hello.name;
@@ -370,7 +384,7 @@ export class ChatRoom {
 
   async webSocketClose(ws) {
     const att = ws.deserializeAttachment();
-    if (att?.greeted) {
+    if (att?.greeted && !att.replaced) {
       // The socket is already closing; presence() may still count it, so
       // report one fewer. Broadcast excludes the closing socket by send
       // failure tolerance, but be explicit:

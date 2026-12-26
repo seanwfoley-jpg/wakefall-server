@@ -154,9 +154,19 @@ export function parseCommand(raw) {
 }
 
 export function presenceUsers(attachments) {
-  return attachments
-    .filter((a) => a?.greeted)
-    .map((a) => ({ name: a.name, gm: Boolean(a.gm) }))
+  // One entry per device: a reconnect (or a hibernated zombie socket
+  // left by a deploy) must not show the same player twice.
+  const byDevice = new Map();
+  for (const a of attachments) {
+    if (!a?.greeted) continue;
+    const key = a.deviceId || `name:${a.name}`;
+    const prev = byDevice.get(key);
+    byDevice.set(key, {
+      name: a.name,
+      gm: Boolean(a.gm) || Boolean(prev?.gm),
+    });
+  }
+  return [...byDevice.values()]
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
