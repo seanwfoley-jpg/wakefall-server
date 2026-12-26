@@ -5,9 +5,15 @@
 //   client -> {type:"hello", deviceId, name}        guest identity, no password
 //   client -> {type:"chat", text}
 //   client -> {type:"ping"}
-//   server -> {type:"welcome", name, presence, history:[msg,...]}
-//   server -> {type:"chat", id, name, text, ts}
-//   server -> {type:"presence", count}
+//   server -> {type:"welcome", name, presence, users:[{name,gm}], history}
+//   server -> {type:"chat", id, name, text, ts, gm}
+//   server -> {type:"presence", count, users:[{name,gm}]}
+//   server -> {type:"gm", action:"auth"|"god"|"heal", enabled}
+// Chat commands (never broadcast/history): /who for everyone;
+// /gm <code> authenticates this session against the server secret
+// hash (GM_CODE_SHA256 env, optional GM_DEVICE_IDS allowlist);
+// then /god on|off, /heal, /kick <name> [reason],
+// /ban <name> [reason], /unban <name|deviceId> for GM sessions only.
 //   server -> {type:"system", text}
 //   server -> {type:"error", code, text}
 //   server -> {type:"pong"}
@@ -127,4 +133,45 @@ export function trimHistory(history, limit = HISTORY_LIMIT) {
 
 export function makeChatMessage({ id, name, text, ts }) {
   return { type: "chat", id, name, text, ts };
+}
+
+export const GM_COMMANDS = new Set(["god", "heal", "kick", "ban", "unban"]);
+
+// Parse a slash command from raw chat text. Returns null for normal
+// chat, else {command, arg, rest}. The code in /gm is returned only
+// to the server handler and is never broadcast or stored.
+export function parseCommand(raw) {
+  const text = sanitizeText(raw);
+  if (!text.startsWith("/")) return null;
+  const parts = text.slice(1).split(" ").filter(Boolean);
+  if (!parts.length) return null;
+  return {
+    command: parts[0].toLowerCase(),
+    arg: parts[1] ?? "",
+    rest: parts.slice(2).join(" "),
+    args: parts.slice(1),
+  };
+}
+
+export function presenceUsers(attachments) {
+  return attachments
+    .filter((a) => a?.greeted)
+    .map((a) => ({ name: a.name, gm: Boolean(a.gm) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Constant-time-ish hex comparison for the GM code hash.
+export function hashesEqual(a, b) {
+  const x = String(a ?? "").toLowerCase();
+  const y = String(b ?? "").toLowerCase();
+  if (!x || x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+
+export function gmDeviceAllowed(deviceId, allowlistRaw) {
+  const list = String(allowlistRaw ?? "")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length === 0 || list.includes(deviceId);
 }
